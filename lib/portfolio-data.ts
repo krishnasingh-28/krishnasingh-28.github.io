@@ -350,7 +350,7 @@ export const techStack = {
   Frameworks: ['PyTorch', 'TensorFlow', 'scikit-learn', 'OpenCV', 'Pandas', 'NumPy'],
   Databases: ['PostgreSQL', 'Vector DB', 'MongoDB'],
   Cloud: ['AWS', 'GCP', 'Vercel', 'Serverless'],
-  Observability: ['LangSmith'],
+  Observability: ['LangSmith', 'Langfuse'],
 }
 
 export const certifications = [
