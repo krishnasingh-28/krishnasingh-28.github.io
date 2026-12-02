@@ -34,7 +34,8 @@ const segmentStyle = (k: number) => {
  * Rendered as an overlay on top of `gridRef` (the heatmap grid, one child per day,
  * laid out in columns of 7). Segments move with transforms only, eaten days are
  * marked with a CSS class, and the loop runs only while the grid is on screen and
- * not being hovered (hovering reveals the real data). Skipped for reduced motion.
+ * not being hovered (hovering reveals the real data). Where the grid scrolls
+ * sideways (phones), its scroller pans to follow the head. Skipped for reduced motion.
  */
 export function ContributionSnake({
   gridRef,
@@ -65,6 +66,7 @@ export function ContributionSnake({
     let oy = 0
     let pitchX = 14
     let pitchY = 14
+    let cellSize = 10
     const measure = () => {
       const first = grid.children[0] as HTMLElement | undefined
       const below = grid.children[1] as HTMLElement | undefined
@@ -74,7 +76,8 @@ export function ContributionSnake({
       oy = first.offsetTop
       if (below) pitchY = below.offsetTop - first.offsetTop
       if (right) pitchX = right.offsetLeft - first.offsetLeft
-      const size = `${first.offsetWidth}px`
+      cellSize = first.offsetWidth
+      const size = `${cellSize}px`
       segRefs.current.forEach((el) => {
         if (el) {
           el.style.width = size
@@ -180,17 +183,53 @@ export function ContributionSnake({
       }
     }
 
+    /** Positions every segment; returns the head's centre x within the grid. */
     const draw = (t: number) => {
+      let headX = 0
       for (let k = 0; k < LENGTH; k++) {
-        const el = segRefs.current[k]
-        if (!el) continue
         const a = prev[k] ?? body[k]
         const b = body[k]
         const x = ox + (a.c + (b.c - a.c) * t) * pitchX
         const y = oy + (a.r + (b.r - a.r) * t) * pitchY
-        el.style.transform = `translate(${x}px, ${y}px) scale(${segmentStyle(k).scale})`
+        if (k === 0) headX = x + cellSize / 2
+        const el = segRefs.current[k]
+        if (el) el.style.transform = `translate(${x}px, ${y}px) scale(${segmentStyle(k).scale})`
       }
+      return headX
     }
+
+    // ── camera: on phones the grid is wider than the screen and scrolls sideways,
+    // so pan it to keep the head in the middle of the view. A swipe by the visitor
+    // takes over, and the camera resumes a few seconds after they let go. ──
+    const scroller = wrap.parentElement
+    let camX = scroller?.scrollLeft ?? 0
+    let handsOffUntil = 0
+    let lastFrame = 0
+    const follow = (now: number, headX: number) => {
+      if (!scroller) return
+      const view = scroller.clientWidth
+      const max = scroller.scrollWidth - view
+      if (max <= 1 || now < handsOffUntil) {
+        camX = scroller.scrollLeft
+        return
+      }
+      // between laps, head back to the start so the next entrance is on screen
+      let target = phase === 'rest' ? 0 : camX
+      if (phase !== 'rest') {
+        if (headX - camX < view * 0.3) target = headX - view * 0.3
+        else if (headX - camX > view * 0.7) target = headX - view * 0.7
+      }
+      target = Math.min(max, Math.max(0, target))
+      const dt = Math.min(0.05, (now - lastFrame) / 1000)
+      camX += (target - camX) * (1 - Math.exp(-dt * 5))
+      if (Math.abs(scroller.scrollLeft - camX) >= 0.5) scroller.scrollLeft = camX
+    }
+    const handsOff = () => {
+      handsOffUntil = performance.now() + 3000
+    }
+    scroller?.addEventListener('touchstart', handsOff, { passive: true })
+    scroller?.addEventListener('wheel', handsOff, { passive: true })
+    scroller?.addEventListener('pointerdown', handsOff)
 
     // ── loop: only while on screen and not being hovered ──
     let raf = 0
@@ -203,7 +242,8 @@ export function ContributionSnake({
         step(now)
         last += STEP_MS
       }
-      draw((now - last) / STEP_MS)
+      follow(now, draw((now - last) / STEP_MS))
+      lastFrame = now
       raf = requestAnimationFrame(frame)
     }
     const sync = () => {
@@ -240,6 +280,9 @@ export function ContributionSnake({
       ro.disconnect()
       wrap.removeEventListener('pointerenter', onEnter)
       wrap.removeEventListener('pointerleave', onLeave)
+      scroller?.removeEventListener('touchstart', handsOff)
+      scroller?.removeEventListener('wheel', handsOff)
+      scroller?.removeEventListener('pointerdown', handsOff)
       wrap.classList.remove('is-peeking')
       restore()
     }
