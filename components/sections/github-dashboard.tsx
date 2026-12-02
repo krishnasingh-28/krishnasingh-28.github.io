@@ -7,6 +7,7 @@ import { Star, GitFork } from 'lucide-react'
 import { GithubIcon } from '@/components/brand-icons'
 import { SectionHeading } from '@/components/section-heading'
 import { CountUp } from '@/components/count-up'
+import { ContributionSnake } from '@/components/contribution-snake'
 import { githubStats } from '@/lib/portfolio-data'
 
 type GhUser = { followers: number; public_repos: number }
@@ -59,61 +60,69 @@ function Heatmap({ days: data, loading }: { days: Contribution[] | null; loading
     return [...Array<null>(lead).fill(null), ...data]
   }, [data])
 
+  const levels = useMemo(() => cells.map((c) => c?.level ?? 0), [cells])
+
   const hovered = hover !== null ? cells[hover] : null
 
   return (
     <div>
       <div className="no-scrollbar overflow-x-auto pb-2" onMouseLeave={() => setHover(null)}>
-        {/* ~370 cells: animate them with plain CSS (one pulse on the grid while loading,
-            one staggered entrance per cell) rather than a motion component each. */}
         <div
-          ref={gridRef}
-          className={`heat-grid grid w-max gap-1 ${inView ? 'is-in' : ''} ${loading ? 'animate-pulse' : ''}`}
-          style={{
-            gridTemplateColumns: `repeat(${Math.ceil(cells.length / days)}, minmax(0, 1fr))`,
-            gridAutoFlow: 'column',
-            gridTemplateRows: `repeat(${days}, minmax(0, 1fr))`,
-          }}
+          className="heat-wrap relative w-max"
+          style={{ '--heat-empty': heatColors[0] } as React.CSSProperties}
         >
-          {cells.map((c, i) => {
-            const col = Math.floor(i / days)
-            const row = i % days
-            let scale = 1
-            let lift = 0
-            if (hover !== null) {
-              const hc = Math.floor(hover / days)
-              const hr = hover % days
-              const d2 = (col - hc) ** 2 + (row - hr) ** 2
-              const f = Math.exp(-d2 / 6)
-              scale = 1 + 0.9 * f
-              lift = -3 * f
-            }
-            return (
-              <span
-                key={i}
-                onMouseEnter={() => c && setHover(i)}
-                className="heat-cell block h-2.5 w-2.5 rounded-[3px]"
-                style={
-                  {
-                    background: heatColors[c?.level ?? 0],
-                    '--col': col,
-                  } as React.CSSProperties
-                }
-              >
+          {/* ~370 cells: animate them with plain CSS (one pulse on the grid while loading,
+              one staggered entrance per cell) rather than a motion component each. */}
+          <div
+            ref={gridRef}
+            className={`heat-grid grid w-max gap-1 ${inView ? 'is-in' : ''} ${loading ? 'animate-pulse' : ''}`}
+            style={{
+              gridTemplateColumns: `repeat(${Math.ceil(cells.length / days)}, minmax(0, 1fr))`,
+              gridAutoFlow: 'column',
+              gridTemplateRows: `repeat(${days}, minmax(0, 1fr))`,
+            }}
+          >
+            {cells.map((c, i) => {
+              const col = Math.floor(i / days)
+              const row = i % days
+              let scale = 1
+              let lift = 0
+              if (hover !== null) {
+                const hc = Math.floor(hover / days)
+                const hr = hover % days
+                const d2 = (col - hc) ** 2 + (row - hr) ** 2
+                const f = Math.exp(-d2 / 6)
+                scale = 1 + 0.9 * f
+                lift = -3 * f
+              }
+              return (
                 <span
-                  className="block h-full w-full rounded-[3px] transition-transform duration-200 ease-out"
-                  style={{
-                    transform: `translateY(${lift}px) scale(${scale})`,
-                    background: 'inherit',
-                    boxShadow:
-                      scale > 1.3 && (c?.level ?? 0) > 0
-                        ? '0 0 10px oklch(0.85 0.14 85 / 0.55)'
-                        : 'none',
-                  }}
-                />
-              </span>
-            )
-          })}
+                  key={i}
+                  onMouseEnter={() => c && setHover(i)}
+                  className="heat-cell block h-2.5 w-2.5 rounded-[3px]"
+                  style={
+                    {
+                      background: heatColors[c?.level ?? 0],
+                      '--col': col,
+                    } as React.CSSProperties
+                  }
+                >
+                  <span
+                    className="block h-full w-full rounded-[3px] transition-transform duration-200 ease-out"
+                    style={{
+                      transform: `translateY(${lift}px) scale(${scale})`,
+                      background: 'inherit',
+                      boxShadow:
+                        scale > 1.3 && (c?.level ?? 0) > 0
+                          ? '0 0 10px oklch(0.85 0.14 85 / 0.55)'
+                          : 'none',
+                    }}
+                  />
+                </span>
+              )
+            })}
+          </div>
+          {data?.length ? <ContributionSnake gridRef={gridRef} levels={levels} /> : null}
         </div>
       </div>
       <div className="mt-2 flex h-5 items-center justify-between font-mono text-xs text-muted-foreground">
