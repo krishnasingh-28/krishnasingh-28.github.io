@@ -14,7 +14,8 @@ const diagramMap: Record<string, string[]> = {
 }
 
 export function Experience() {
-  const [open, setOpen] = useState(0)
+  // All entries start collapsed; the visitor expands whichever one they want.
+  const [open, setOpen] = useState(-1)
 
   return (
     <section id="experience" className="relative mx-auto max-w-5xl scroll-mt-24 px-6 py-28 md:py-36">
