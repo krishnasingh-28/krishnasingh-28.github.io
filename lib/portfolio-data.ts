@@ -114,7 +114,7 @@ export const skillGraph = {
     { id: 'postman', label: 'Postman', group: 'ops', x: 10, y: 34, mx: 20, my: 28 },
     { id: 'aws', label: 'AWS', group: 'ops', x: 64, y: 96, mx: 35, my: 94 },
     { id: 'gcp', label: 'GCP', group: 'ops', x: 76, y: 92, mx: 65, my: 94 },
-    { id: 'deploy', label: 'Deployment', group: 'ops', x: 50, y: 90, mx: 50, my: 83 },
+    { id: 'deploy', label: 'Deployment', group: 'ops', x: 53, y: 84, mx: 50, my: 83 },
     { id: 'docker', label: 'Docker', group: 'ops', x: 88, y: 82, mx: 80, my: 83 },
   ],
   edges: [
