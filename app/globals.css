@@ -300,14 +300,17 @@ html[data-loading] main * {
   animation: loader-rise 0.4s ease-out both;
 }
 
+/* The intro is a ~3s sequence on every device: modules tick through one by one
+   while the bar fills (2.7s, matching SEQUENCE_MS in loader.tsx), then "System
+   Ready" holds briefly and it fades. */
 .loader-bar {
   transform: scaleX(0);
   transform-origin: left;
-  animation: loader-fill 4s cubic-bezier(0.2, 0.75, 0.3, 1) forwards;
+  animation: loader-fill 2.7s linear forwards;
 }
 .loader-pct {
   counter-reset: loader-pct var(--loader-pct);
-  animation: loader-count 4s cubic-bezier(0.2, 0.75, 0.3, 1) forwards;
+  animation: loader-count 2.7s linear forwards;
 }
 .loader-pct::after {
   content: counter(loader-pct) '%';
@@ -320,15 +323,25 @@ html[data-loading] main * {
 }
 .loader-dot {
   background: color-mix(in oklch, var(--muted-foreground) 40%, transparent);
-  animation: loader-dot-on 0.42s ease-in-out var(--on) forwards;
+  animation: loader-dot-on 0.5s ease-in-out var(--on) forwards;
 }
 .loader-wait {
   opacity: 0;
-  animation: loader-blip 0.42s steps(1, end) var(--on) forwards;
+  animation: loader-blip 0.5s steps(1, end) var(--on) forwards;
 }
 .loader-ok {
   opacity: 0;
   animation: loader-on 0.2s ease-out var(--done) forwards;
+}
+/* the last module keeps "loading" until the page is genuinely ready */
+.loader-item:last-child .loader-dot {
+  animation: loader-dot-on 0.5s ease-in-out var(--on) infinite;
+}
+.loader-item:last-child .loader-wait {
+  animation: loader-on 0.2s ease-out var(--on) forwards;
+}
+.loader-item:last-child .loader-ok {
+  animation: none;
 }
 
 /* page is ready: snap everything to complete */
@@ -363,12 +376,12 @@ html[data-loading] main * {
 }
 @keyframes loader-fill {
   to {
-    transform: scaleX(0.92);
+    transform: scaleX(0.95);
   }
 }
 @keyframes loader-count {
   to {
-    --loader-pct: 92;
+    --loader-pct: 95;
   }
 }
 @keyframes loader-on {
