@@ -142,11 +142,18 @@ export function ContributionSnake({
     }
 
     const step = (now: number) => {
+      // Settle the previous move first. A step that doesn't move must leave the snake
+      // still; otherwise draw() replays the last move every step, which made the tail
+      // flick in and out at the right edge between laps.
+      prev = body
       if (phase === 'rest') {
+        // Between laps the snake is gone: hide it once its exit glide has finished.
+        layer.style.visibility = 'hidden'
         if (now < restUntil) return
         body = spawn()
         prev = body
         phase = 'hunt'
+        layer.style.visibility = ''
         return
       }
 
@@ -172,7 +179,6 @@ export function ContributionSnake({
       }
       if (!next) return
 
-      prev = body
       body = [next, ...body.slice(0, -1)]
       if (onGrid(next) && levels[idx(next)] > 0 && !eaten.has(idx(next))) eat(idx(next))
 
@@ -284,6 +290,7 @@ export function ContributionSnake({
       scroller?.removeEventListener('wheel', handsOff)
       scroller?.removeEventListener('pointerdown', handsOff)
       wrap.classList.remove('is-peeking')
+      layer.style.visibility = ''
       restore()
     }
   }, [gridRef, levels])
