@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useMemo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useInView } from 'framer-motion'
 import { SectionHeading } from '@/components/section-heading'
 import { techStack } from '@/lib/portfolio-data'
 
@@ -39,8 +39,14 @@ function TechSphere({
   const speed = useRef({ x: 0.0009, y: 0.0016 })
   const containerRef = useRef<HTMLDivElement>(null)
 
+  // Re-rendering every word every frame is the costliest thing on the page, so the
+  // sphere only spins while it is on screen.
+  const inView = useInView(containerRef, { margin: '100px 0px' })
+
+  useEffect(() => setMounted(true), [])
+
   useEffect(() => {
-    setMounted(true)
+    if (!inView) return
     let raf = 0
     const tick = () => {
       setRot((r) => ({ x: r.x + speed.current.x, y: r.y + speed.current.y }))
@@ -48,7 +54,7 @@ function TechSphere({
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [])
+  }, [inView])
 
   // Size the sphere to its container so it never overflows narrow phones
   const [size, setSize] = useState(400)
@@ -68,6 +74,8 @@ function TechSphere({
     <div
       ref={containerRef}
       className="relative mx-auto aspect-square w-full max-w-[400px] select-none"
+      // the words' font sizes change every frame; keep that relayout inside the sphere
+      style={{ contain: 'layout' }}
       onMouseMove={(e) => {
         const r = containerRef.current?.getBoundingClientRect()
         if (!r) return

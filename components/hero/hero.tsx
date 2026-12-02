@@ -104,18 +104,34 @@ function NameWord({
   text,
   ready,
   startIndex,
+  blur,
 }: {
   text: string
   ready: boolean
   startIndex: number
+  /** Per-letter blur-in; skipped on phones, where animating a filter per letter is expensive. */
+  blur: boolean
 }) {
   return (
     <span className="inline-block whitespace-nowrap" aria-hidden="true">
       {text.split('').map((ch, i) => (
         <motion.span
           key={i}
-          initial={{ opacity: 0, y: 40, filter: 'blur(10px)' }}
-          animate={ready ? { opacity: 1, y: 0, filter: 'blur(0px)' } : {}}
+          initial={{ opacity: 0, y: 40 }}
+          animate={
+            ready
+              ? {
+                  opacity: 1,
+                  y: 0,
+                  // blur only exists while the letter animates in; dropping it afterwards
+                  // means no letter carries a filter for the rest of the visit
+                  ...(blur && {
+                    filter: ['blur(10px)', 'blur(0px)'],
+                    transitionEnd: { filter: 'none' },
+                  }),
+                }
+              : {}
+          }
           transition={{
             delay: 0.3 + (startIndex + i) * 0.05,
             duration: 0.9,
@@ -223,12 +239,12 @@ export function Hero({ ready }: { ready: boolean }) {
               className="flex items-center justify-center gap-[0.28em] text-[clamp(2.4rem,11.5vw,4.5rem)] md:grid md:grid-cols-[1fr_auto_1fr] md:gap-0 md:text-[min(calc((50vw-var(--hw)*0.115-3vw-1.25rem)/4.3),12rem)]"
             >
               <motion.span className="md:justify-self-end" style={{ x: leftXvw }}>
-                <NameWord text={first} ready={ready} startIndex={0} />
+                <NameWord text={first} ready={ready} startIndex={0} blur={wide} />
               </motion.span>
               {/* the head lives here */}
               <span className="hidden md:block md:w-[calc(var(--hw)*0.23)]" />
               <motion.span className="md:justify-self-start" style={{ x: rightXvw }}>
-                <NameWord text={last} ready={ready} startIndex={first.length + 1} />
+                <NameWord text={last} ready={ready} startIndex={first.length + 1} blur={wide} />
               </motion.span>
             </span>
           </h1>

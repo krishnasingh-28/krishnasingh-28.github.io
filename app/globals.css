@@ -112,7 +112,6 @@
     background-clip: text;
     color: transparent;
     animation: gold-shimmer 5.5s linear infinite;
-    filter: drop-shadow(0 2px 30px oklch(0.82 0.13 84 / 35%));
   }
 
   @keyframes gold-shimmer {
@@ -263,6 +262,158 @@
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+}
+
+/* ── Intro loader ─────────────────────────────────────────────────────────
+   While <html data-loading> is set, the page behind the loader is laid out
+   but never painted and its CSS animations are paused, so the loader gets the
+   whole main thread (on phones the hidden page used to starve it to ~3 fps).
+   The loader itself is driven by CSS so it moves from the very first paint,
+   before any JavaScript has run; React only adds .is-done / .is-leaving. */
+html[data-loading] body {
+  overflow: hidden;
+}
+html[data-loading] main {
+  visibility: hidden;
+}
+html[data-loading] main,
+html[data-loading] main * {
+  animation-play-state: paused !important;
+}
+
+@property --loader-pct {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.loader {
+  transition: opacity 0.35s ease-out;
+}
+.loader.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loader-title {
+  animation: loader-rise 0.4s ease-out both;
+}
+
+.loader-bar {
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: loader-fill 4s cubic-bezier(0.2, 0.75, 0.3, 1) forwards;
+}
+.loader-pct {
+  counter-reset: loader-pct var(--loader-pct);
+  animation: loader-count 4s cubic-bezier(0.2, 0.75, 0.3, 1) forwards;
+}
+.loader-pct::after {
+  content: counter(loader-pct) '%';
+}
+
+/* each module: dims → lights up at --on → "OK" at --done (set inline per row) */
+.loader-item {
+  opacity: 0.35;
+  animation: loader-on 0.3s ease-out var(--on) forwards;
+}
+.loader-dot {
+  background: color-mix(in oklch, var(--muted-foreground) 40%, transparent);
+  animation: loader-dot-on 0.42s ease-in-out var(--on) forwards;
+}
+.loader-wait {
+  opacity: 0;
+  animation: loader-blip 0.42s steps(1, end) var(--on) forwards;
+}
+.loader-ok {
+  opacity: 0;
+  animation: loader-on 0.2s ease-out var(--done) forwards;
+}
+
+/* page is ready: snap everything to complete */
+.loader.is-done .loader-item,
+.loader.is-done .loader-ok {
+  animation: none;
+  opacity: 1;
+}
+.loader.is-done .loader-dot {
+  animation: none;
+  background: var(--gold);
+}
+.loader.is-done .loader-wait {
+  animation: none;
+  opacity: 0;
+}
+.loader.is-done .loader-bar {
+  animation: none;
+  transform: scaleX(1);
+  transition: transform 0.25s ease-out;
+}
+.loader.is-done .loader-pct {
+  animation: none;
+  --loader-pct: 100;
+}
+
+@keyframes loader-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes loader-fill {
+  to {
+    transform: scaleX(0.92);
+  }
+}
+@keyframes loader-count {
+  to {
+    --loader-pct: 92;
+  }
+}
+@keyframes loader-on {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes loader-dot-on {
+  0%,
+  100% {
+    background: var(--gold);
+    opacity: 1;
+  }
+  50% {
+    background: var(--gold);
+    opacity: 0.35;
+  }
+}
+@keyframes loader-blip {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* GitHub heatmap cells: one cheap CSS entrance per cell, staggered by column */
+.heat-cell {
+  opacity: 0;
+}
+/* `backwards` holds the start frame during the stagger delay; afterwards the base
+   style takes over, so no finished animation lingers on every cell */
+.heat-grid.is-in .heat-cell {
+  opacity: 1;
+  animation: heat-cell-in 0.3s ease-out calc(var(--col) * 8ms) backwards;
+}
+@keyframes heat-cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

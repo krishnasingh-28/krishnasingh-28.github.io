@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { motion } from 'framer-motion'
+import { motion, useInView } from 'framer-motion'
 import { Star, GitFork } from 'lucide-react'
 import { GithubIcon } from '@/components/brand-icons'
 import { SectionHeading } from '@/components/section-heading'
@@ -49,6 +49,8 @@ const days = 7
 
 function Heatmap({ days: data, loading }: { days: Contribution[] | null; loading: boolean }) {
   const [hover, setHover] = useState<number | null>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const inView = useInView(gridRef, { once: true })
 
   // Pad the first week so the grid starts on the correct weekday (Sunday-first, like GitHub).
   const cells = useMemo(() => {
@@ -62,8 +64,11 @@ function Heatmap({ days: data, loading }: { days: Contribution[] | null; loading
   return (
     <div>
       <div className="no-scrollbar overflow-x-auto pb-2" onMouseLeave={() => setHover(null)}>
+        {/* ~370 cells: animate them with plain CSS (one pulse on the grid while loading,
+            one staggered entrance per cell) rather than a motion component each. */}
         <div
-          className="grid w-max gap-1"
+          ref={gridRef}
+          className={`heat-grid grid w-max gap-1 ${inView ? 'is-in' : ''} ${loading ? 'animate-pulse' : ''}`}
           style={{
             gridTemplateColumns: `repeat(${Math.ceil(cells.length / days)}, minmax(0, 1fr))`,
             gridAutoFlow: 'column',
@@ -84,18 +89,16 @@ function Heatmap({ days: data, loading }: { days: Contribution[] | null; loading
               lift = -3 * f
             }
             return (
-              <motion.span
+              <span
                 key={i}
-                initial={{ opacity: 0, scale: 0.4 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                transition={{ delay: col * 0.008, duration: 0.3 }}
                 onMouseEnter={() => c && setHover(i)}
-                className={`h-2.5 w-2.5 rounded-[3px] ${loading ? 'animate-pulse' : ''}`}
-                style={{
-                  background: heatColors[c?.level ?? 0],
-                  visibility: i < cells.length ? 'visible' : 'hidden',
-                }}
+                className="heat-cell block h-2.5 w-2.5 rounded-[3px]"
+                style={
+                  {
+                    background: heatColors[c?.level ?? 0],
+                    '--col': col,
+                  } as React.CSSProperties
+                }
               >
                 <span
                   className="block h-full w-full rounded-[3px] transition-transform duration-200 ease-out"
@@ -108,7 +111,7 @@ function Heatmap({ days: data, loading }: { days: Contribution[] | null; loading
                         : 'none',
                   }}
                 />
-              </motion.span>
+              </span>
             )
           })}
         </div>
@@ -143,19 +146,24 @@ function Heatmap({ days: data, loading }: { days: Contribution[] | null; loading
 export function GithubDashboard() {
   const username = githubStats.username
 
+  // Only hit the GitHub APIs once the visitor scrolls near this section, so the
+  // requests and the re-render they trigger don't compete with the first load.
+  const sectionRef = useRef<HTMLElement>(null)
+  const near = useInView(sectionRef, { once: true, margin: '800px 0px' })
+
   const { data: user } = useSWR<GhUser>(
-    `https://api.github.com/users/${username}`,
+    near ? `https://api.github.com/users/${username}` : null,
     fetcher,
     { revalidateOnFocus: false },
   )
   const { data: repos } = useSWR<GhRepo[]>(
-    `https://api.github.com/users/${username}/repos?per_page=100&sort=updated`,
+    near ? `https://api.github.com/users/${username}/repos?per_page=100&sort=updated` : null,
     fetcher,
     { revalidateOnFocus: false },
   )
 
   const { data: contrib, error: contribError } = useSWR<ContribResponse>(
-    `https://github-contributions-api.jogruber.de/v4/${username}?y=last`,
+    near ? `https://github-contributions-api.jogruber.de/v4/${username}?y=last` : null,
     fetcher,
     { revalidateOnFocus: false },
   )
@@ -206,7 +214,7 @@ export function GithubDashboard() {
   const totalContribs = contrib ? Object.values(contrib.total)[0] : null
 
   return (
-    <section className="relative mx-auto max-w-6xl px-6 py-28 md:py-36">
+    <section ref={sectionRef} className="relative mx-auto max-w-6xl px-6 py-28 md:py-36">
       <SectionHeading index="08" subtitle="Open Source" title="Developer activity." />
 
       <div className="glass rounded-3xl p-7 md:p-9">

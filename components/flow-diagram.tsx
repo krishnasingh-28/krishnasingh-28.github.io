@@ -1,6 +1,7 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { useRef } from 'react'
+import { motion, useInView } from 'framer-motion'
 
 export function FlowDiagram({
   stages,
@@ -9,8 +10,16 @@ export function FlowDiagram({
   stages: string[]
   compact?: boolean
 }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const inView = useInView(ref)
+  // Connector width in px (w-5 / w-8 below). The pulse travels from -10% to 110% of it
+  // via transform, which never triggers a page layout (animating `left` did, every frame).
+  const track = compact ? 20 : 32
+  const from = -0.1 * track
+  const to = 1.1 * track
+
   return (
-    <div className="flex flex-wrap items-center gap-x-1 gap-y-3">
+    <div ref={ref} className="flex flex-wrap items-center gap-x-1 gap-y-3">
       {stages.map((stage, i) => (
         <div key={stage} className="flex items-center">
           <motion.div
@@ -29,13 +38,14 @@ export function FlowDiagram({
             <div className={`relative mx-1 h-px overflow-hidden bg-border ${compact ? 'w-5' : 'w-8'}`}>
               <motion.span
                 className="absolute inset-y-0 left-0 w-2 rounded-full bg-gold"
-                animate={{ left: ['-10%', '110%'] }}
-                transition={{
-                  repeat: Infinity,
-                  duration: 1.6,
-                  delay: i * 0.3,
-                  ease: 'easeInOut',
-                }}
+                initial={{ x: from }}
+                // only pulse while the diagram is on screen
+                animate={inView ? { x: [from, to] } : { x: from }}
+                transition={
+                  inView
+                    ? { repeat: Infinity, duration: 1.6, delay: i * 0.3, ease: 'easeInOut' }
+                    : { duration: 0 }
+                }
               />
             </div>
           )}

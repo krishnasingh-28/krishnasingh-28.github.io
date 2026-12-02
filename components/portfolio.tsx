@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Loader } from '@/components/loader'
 import { Nav } from '@/components/nav'
@@ -16,31 +16,30 @@ import { GithubDashboard } from '@/components/sections/github-dashboard'
 import { Contact } from '@/components/sections/contact'
 
 export function Portfolio() {
-  const [loading, setLoading] = useState(true)
-  const [ready, setReady] = useState(false)
+  const [loaderMounted, setLoaderMounted] = useState(true)
+  const [revealed, setRevealed] = useState(false)
 
+  // <html data-loading> (set in the static HTML) hides and pauses the page and
+  // locks scrolling until the loader hands over; see globals.css.
   useEffect(() => {
-    if (loading) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-      const t = setTimeout(() => setReady(true), 150)
-      return () => clearTimeout(t)
-    }
-  }, [loading])
+    if (revealed) document.documentElement.removeAttribute('data-loading')
+  }, [revealed])
+
+  const reveal = useCallback(() => setRevealed(true), [])
+  const unmountLoader = useCallback(() => setLoaderMounted(false), [])
 
   return (
     <>
-      {loading && <Loader onComplete={() => setLoading(false)} />}
+      {loaderMounted && <Loader onReveal={reveal} onComplete={unmountLoader} />}
 
       <Nav />
 
       <motion.main
         initial={{ opacity: 0 }}
-        animate={{ opacity: loading ? 0 : 1 }}
-        transition={{ duration: 0.8 }}
+        animate={{ opacity: revealed ? 1 : 0 }}
+        transition={{ duration: 0.6 }}
       >
-        <Hero ready={ready} />
+        <Hero ready={revealed} />
 
         {/* Divider glow between hero and content */}
         <div className="relative">
