@@ -47,16 +47,55 @@ function useScrubVideo(
       return () => video.removeEventListener('loadedmetadata', showEnd)
     }
 
-    // iOS/Safari only allow scrubbing once the element has been "activated" by play().
-    const unlock = () => {
-      video.play().then(() => video.pause()).catch(() => {})
-    }
-    video.addEventListener('loadeddata', unlock, { once: true })
-
     let raf = 0
     let last = performance.now()
     let current = 0
     let requested = -1
+    let seekStartedAt = 0
+
+    // Safari only repaints seeked frames once the element has been "activated" by play(),
+    // and it may suspend a paused video's decoder after it scrolls out of view, after which
+    // seeks complete but the picture stays frozen. A play()/pause() wakes it up again.
+    let unlocking = false
+    const unlock = () => {
+      if (unlocking || video.readyState < 2) return
+      unlocking = true
+      let finished = false
+      const done = () => {
+        if (finished) return
+        finished = true
+        clearTimeout(fallback)
+        video.pause()
+        unlocking = false
+        requested = -1 // re-seek to wherever the scroll is now
+      }
+      // never let a play() promise that doesn't settle block scrubbing
+      const fallback = window.setTimeout(done, 300)
+      const p = video.play()
+      if (p) p.then(done, done)
+      else done()
+    }
+    // loadeddata has often already fired by the time this effect runs (the loader is up for
+    // ~3s), so don't rely on the event alone.
+    if (video.readyState >= 2) unlock()
+    else video.addEventListener('loadeddata', unlock, { once: true })
+    const onGesture = () => unlock()
+    window.addEventListener('pointerdown', onGesture, { once: true, passive: true })
+    window.addEventListener('touchstart', onGesture, { once: true, passive: true })
+    window.addEventListener('keydown', onGesture, { once: true })
+
+    // Wake the video up whenever it scrolls back into view or the tab/page comes back.
+    let wasVisible = true
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !wasVisible) unlock()
+      wasVisible = entry.isIntersecting
+    })
+    io.observe(video)
+    const onShow = () => {
+      if (document.visibilityState === 'visible') unlock()
+    }
+    document.addEventListener('visibilitychange', onShow)
+    window.addEventListener('pageshow', onShow)
 
     // Snap to the centre of a real frame so we never ask for a seek that shows the same image.
     const frameTime = (t: number) => Math.min(lastFrame(), (Math.floor(t * VIDEO_FPS) + 0.5) / VIDEO_FPS)
@@ -71,9 +110,13 @@ function useScrubVideo(
         // Safari (esp. 120Hz ProMotion Macs) aborts and restarts a seek if a new one is issued
         // before the last finished, which shows stale/skipped frames when reversing direction.
         // Only seek once the previous one has landed; the next tick picks up the latest target.
+        // Safari can also drop a seek and leave `seeking` stuck at true, which froze the video
+        // on its last frame (the robot) when scrolling back up; give up waiting after a moment.
         const t = frameTime(current)
-        if (!video.seeking && t !== requested) {
+        const stuck = video.seeking && now - seekStartedAt > 250
+        if (!unlocking && (!video.seeking || stuck) && t !== requested) {
           requested = t
+          seekStartedAt = now
           video.currentTime = t
         }
       }
@@ -84,6 +127,12 @@ function useScrubVideo(
     return () => {
       cancelAnimationFrame(raf)
       video.removeEventListener('loadeddata', unlock)
+      window.removeEventListener('pointerdown', onGesture)
+      window.removeEventListener('touchstart', onGesture)
+      window.removeEventListener('keydown', onGesture)
+      io.disconnect()
+      document.removeEventListener('visibilitychange', onShow)
+      window.removeEventListener('pageshow', onShow)
     }
   }, [videoRef, progress, enabled])
 }
